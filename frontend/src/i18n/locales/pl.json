@@ -1,0 +1,110 @@
+{
+  "appTitle": "Trener Szachowy v2.0",
+  "health": {
+    "openings": "Debiuty: {{count}}"
+  },
+  "audio": {
+    "mute": "Wycisz dźwięk",
+    "unmute": "Włącz dźwięk"
+  },
+  "mode": {
+    "free": "Gra swobodna",
+    "openings": "Nauka debiutów"
+  },
+  "config": {
+    "title": "Ustawienia",
+    "side": "Strona",
+    "white": "♔ Białe",
+    "black": "♚ Czarne",
+    "botStrength": "Siła bota",
+    "botMax": "Max (pełna siła)",
+    "botElo": "{{elo}} Elo",
+    "evalMode": "Tryb oceny",
+    "strict": "Strict",
+    "strictTitle": "Cofa nawet niedokładności (>5% straty)",
+    "relaxed": "Relaxed",
+    "relaxedTitle": "Akceptuje niedokładności (5-10%) z ostrzeżeniem",
+    "autoExplain": "Auto-wyjaśnienie",
+    "autoExplainOff": "Wyłączone (ręcznie)",
+    "autoExplainAfter": "Po {{count}} błędach",
+    "botStrategy": "Strategia bota",
+    "mainline": "Mainline",
+    "variants": "Warianty",
+    "openingSearchPlaceholder": "Szukaj debiutu lub ECO (np. Sicilian, B90, Italian)...",
+    "clearSelection": "Wyczyść wybór",
+    "newGame": "Nowa partia",
+    "undo": "↶ Cofnij ruch",
+    "hint": "💡 Podpowiedź"
+  },
+  "confirm": {
+    "resetGame": "Trwa aktywna partia. Czy na pewno chcesz ją zresetować?"
+  },
+  "board": {
+    "evalTooltip": "Ocena pozycji: {{eval}}",
+    "pvBanner": "Podgląd PV: ruch {{step}}/{{total}}",
+    "exitPv": "✕ Wróć do gry",
+    "yourTurnWhite": "Twój ruch (Białe)",
+    "yourTurnBlack": "Twój ruch (Czarne)",
+    "opponentTurn": "Ruch komputera...",
+    "gameOver": "Koniec partii",
+    "promoteTitle": "Wybierz figurę do promocji",
+    "cancel": "Anuluj"
+  },
+  "classification": {
+    "Best": "Najlepszy ruch",
+    "Good": "Dobry ruch",
+    "Inaccuracy": "Niedokładność",
+    "Mistake": "Błąd",
+    "Blunder": "Gruby błąd",
+    "Book": "Ruch książkowy"
+  },
+  "status": {
+    "botThinking": "Bot myśli...",
+    "checkingBook": "Sprawdzam księgę debiutów...",
+    "checkingTheory": "Sprawdzam teorię...",
+    "evaluating": "Stockfish ocenia ruch...",
+    "botError": "Błąd bota: {{message}}",
+    "openingError": "Błąd debiutu: {{message}}",
+    "openingApiError": "Błąd API debiutów: {{message}}",
+    "evalError": "Błąd oceny: {{message}}"
+  },
+  "toast": {
+    "goodMove": "Dobry ruch, najlepszy był {{best}}",
+    "inaccuracy": "Niedokładność (strata {{loss}}%), najlepszy był {{best}}",
+    "switchedToFree": "Przełączono do gry swobodnej z bieżącej pozycji.",
+    "hintMove": "Podpowiedź teoretyczna: {{move}}",
+    "noMoreBook": "Brak dalszych ruchów teoretycznych w tej pozycji."
+  },
+  "gameOver": {
+    "checkmateBlack": "Mat! Wygrywają Czarne.",
+    "checkmateWhite": "Mat! Wygrywają Białe.",
+    "stalemate": "Remis (pat).",
+    "repetition": "Remis (trzykrotne powtórzenie).",
+    "insufficient": "Remis (niewystarczający materiał).",
+    "draw": "Remis."
+  },
+  "openings": {
+    "active": "Aktywny debiut",
+    "completed": "Linia teoretyczna ukończona!",
+    "outOfBook": "Poza teorią",
+    "bookHints": "Ruchy teoretyczne w tej pozycji:",
+    "continueFreePlay": "Kontynuuj w grze swobodnej →"
+  },
+  "rejection": {
+    "title": "{{label}} — ruch cofnięty (strata {{loss}}%)",
+    "subtitle": "Twój ruch: {{move}} (próba #{{attempt}}). Spróbuj znaleźć lepszy ruch albo odkryj konsekwencje.",
+    "revealBtn": "Pokaż konsekwencje / Wyjaśnij",
+    "bestMove": "Najlepszy ruch:",
+    "pvLine": "Linia konsekwencji:",
+    "pause": "⏸ Pauza",
+    "animatePv": "▶ Animuj PV",
+    "backToGame": "Wróć do gry",
+    "aiHeader": "Wyjaśnienie AI",
+    "cache": "cache",
+    "loading": "Generuję wyjaśnienie przez Ollama..."
+  },
+  "history": {
+    "title": "Historia ruchów",
+    "empty": "Brak wykonanych ruchów."
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "appTitle": "Chess Trainer v2.0",
+  "health": {
+    "openings": "Openings: {{count}}"
+  },
+  "audio": {
+    "mute": "Mute sound",
+    "unmute": "Unmute sound"
+  },
+  "mode": {
+    "free": "Free Play",
+    "openings": "Opening Drill"
+  },
+  "config": {
+    "title": "Settings",
+    "side": "Side",
+    "white": "♔ White",
+    "black": "♚ Black",
+    "botStrength": "Bot strength",
+    "botMax": "Max (full strength)",
+    "botElo": "{{elo}} Elo",
+    "evalMode": "Eval mode",
+    "strict": "Strict",
+    "strictTitle": "Reverts inaccuracies too (>5% win% loss)",
+    "relaxed": "Relaxed",
+    "relaxedTitle": "Accepts inaccuracies (5-10%) with a warning",
+    "autoExplain": "Auto-explain",
+    "autoExplainOff": "Off (manual)",
+    "autoExplainAfter": "After {{count}} mistakes",
+    "botStrategy": "Bot strategy",
+    "mainline": "Mainline",
+    "variants": "Variants",
+    "openingSearchPlaceholder": "Search opening or ECO (e.g. Sicilian, B90, Italian)...",
+    "clearSelection": "Clear selection",
+    "newGame": "New Game",
+    "undo": "↶ Undo move",
+    "hint": "💡 Hint"
+  },
+  "confirm": {
+    "resetGame": "A game is currently in progress. Are you sure you want to reset it?"
+  },
+  "board": {
+    "evalTooltip": "Position evaluation: {{eval}}",
+    "pvBanner": "PV Preview: ply {{step}}/{{total}}",
+    "exitPv": "✕ Back to game",
+    "yourTurnWhite": "Your turn (White)",
+    "yourTurnBlack": "Your turn (Black)",
+    "opponentTurn": "Computer's turn...",
+    "gameOver": "Game over",
+    "promoteTitle": "Choose promotion piece",
+    "cancel": "Cancel"
+  },
+  "classification": {
+    "Best": "Best move",
+    "Good": "Good move",
+    "Inaccuracy": "Inaccuracy",
+    "Mistake": "Mistake",
+    "Blunder": "Blunder",
+    "Book": "Book move"
+  },
+  "status": {
+    "botThinking": "Bot is thinking...",
+    "checkingBook": "Checking opening book...",
+    "checkingTheory": "Checking theory...",
+    "evaluating": "Stockfish is evaluating...",
+    "botError": "Bot error: {{message}}",
+    "openingError": "Opening error: {{message}}",
+    "openingApiError": "Openings API error: {{message}}",
+    "evalError": "Evaluation error: {{message}}"
+  },
+  "toast": {
+    "goodMove": "Good move, best was {{best}}",
+    "inaccuracy": "Inaccuracy ({{loss}}% loss), best was {{best}}",
+    "switchedToFree": "Switched to Free Play from the current position.",
+    "hintMove": "Book hint: {{move}}",
+    "noMoreBook": "No further book moves in this position."
+  },
+  "gameOver": {
+    "checkmateBlack": "Checkmate! Black wins.",
+    "checkmateWhite": "Checkmate! White wins.",
+    "stalemate": "Draw (stalemate).",
+    "repetition": "Draw (threefold repetition).",
+    "insufficient": "Draw (insufficient material).",
+    "draw": "Draw."
+  },
+  "openings": {
+    "active": "Active opening",
+    "completed": "Theoretical line completed!",
+    "outOfBook": "Out of theory",
+    "bookHints": "Book moves in this position:",
+    "continueFreePlay": "Continue in Free Play →"
+  },
+  "rejection": {
+    "title": "{{label}} — move reverted ({{loss}}% loss)",
+    "subtitle": "Your move: {{move}} (attempt #{{attempt}}). Try to find a better move or reveal consequences.",
+    "revealBtn": "Show consequences / Explain",
+    "bestMove": "Best move:",
+    "pvLine": "Refutation line:",
+    "pause": "⏸ Pause",
+    "animatePv": "▶ Animate PV",
+    "backToGame": "Back to game",
+    "aiHeader": "AI Explanation",
+    "cache": "cache",
+    "loading": "Generating explanation via Ollama..."
+  },
+  "history": {
+    "title": "Move history",
+    "empty": "No moves played yet."
+  }
+}

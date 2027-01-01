@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chess-trainer-backend
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      DB_PATH: /app/data/chess_trainer.db
+      STOCKFISH_PATH: /usr/games/stockfish
+      OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen14-claude:latest}
+      EVAL_DEPTH: ${EVAL_DEPTH:-16}
+      EVAL_TIME_LIMIT: ${EVAL_TIME_LIMIT:-0.45}
+    volumes:
+      - ./data:/app/data
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chess-trainer-frontend
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      FRONTEND_PORT: ${FRONTEND_PORT:-5173}
