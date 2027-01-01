@@ -13,20 +13,29 @@ import httpx
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.batch_analyzer import BatchAnalyzerManager
 from app.config import DB_PATH, OLLAMA_MODEL
 from app.db import (
     count_openings,
+    delete_imported_account,
     get_book_moves,
+    get_import_summary,
     get_opening_by_id,
     get_opening_for_fen,
+    get_puzzle_by_id,
     init_db,
     list_historical_games,
+    list_puzzles,
     normalize_fen,
+    record_puzzle_attempt,
     search_openings,
+    update_puzzle_status,
 )
 from app.engine import EngineManager
 from app.ollama_client import check_ollama_health, explain_mistake
 from app.schemas import (
+    AnalyzePendingRequest,
+    BatchJobStatusSchema,
     BookMoveItem,
     BotMoveRequest,
     BotMoveResponse,
@@ -36,13 +45,22 @@ from app.schemas import (
     ExplainResponse,
     HistoricalGameItem,
     HistoricalGamesResponse,
+    ImportStartRequest,
+    ImportStatusResponse,
+    ImportSummarySchema,
     OpeningItem,
     OpeningMoveRequest,
     OpeningMoveResponse,
     OpeningSearchResponse,
+    PuzzleAttemptRequest,
+    PuzzleAttemptResponse,
+    PuzzleItem,
+    PuzzleListResponse,
+    PuzzleStatusUpdateRequest,
 )
 
 engine_manager = EngineManager()
+batch_manager = BatchAnalyzerManager(db_path=DB_PATH)
 
 
 @asynccontextmanager
@@ -52,6 +70,7 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        await batch_manager.shutdown()
         await engine_manager.stop()
 
 
@@ -338,3 +357,147 @@ async def openings_move(req: OpeningMoveRequest):
         opening_eco=opening_eco,
         line_completed=False,
     )
+
+
+def _build_import_status_response() -> ImportStatusResponse:
+    return ImportStatusResponse(
+        job=BatchJobStatusSchema(**batch_manager.get_status().to_dict()),
+        summary=ImportSummarySchema(**get_import_summary(db_path=DB_PATH)),
+    )
+
+
+@app.post("/api/import/start", response_model=ImportStatusResponse)
+async def import_start(req: ImportStartRequest):
+    try:
+        batch_manager.start_import_and_analyze(
+            platform=req.platform,
+            username=req.username,
+            limit=req.limit,
+            time_class=req.time_class,
+            analyze=req.analyze,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return _build_import_status_response()
+
+
+@app.post("/api/import/analyze-pending", response_model=ImportStatusResponse)
+async def import_analyze_pending(req: AnalyzePendingRequest | None = None):
+    try:
+        batch_manager.start_analyze_pending(
+            platform=req.platform if req else None,
+            username=req.username if req else None,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return _build_import_status_response()
+
+
+@app.get("/api/import/status", response_model=ImportStatusResponse)
+async def import_status():
+    return _build_import_status_response()
+
+
+@app.post("/api/import/cancel", response_model=ImportStatusResponse)
+async def import_cancel():
+    batch_manager.cancel()
+    return _build_import_status_response()
+
+
+@app.delete("/api/import/account")
+async def import_delete_account(
+    platform: str = Query(..., description="chesscom or lichess"),
+    username: str = Query(..., description="username to delete"),
+):
+    if batch_manager.is_running:
+        raise HTTPException(status_code=409, detail="Cannot delete while a batch job is running.")
+    deleted = delete_imported_account(platform=platform, username=username, db_path=DB_PATH)
+    return {"deleted_games": deleted}
+
+
+@app.get("/api/puzzles", response_model=PuzzleListResponse)
+async def puzzles_list(
+    platform: str = Query(default=""),
+    username: str = Query(default=""),
+    classification: str = Query(default="Mistake,Blunder"),
+    status: str = Query(default="pending"),
+    color: str = Query(default=""),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+):
+    cls_list = [
+        c.strip()
+        for c in classification.split(",")
+        if c.strip() in ("Inaccuracy", "Mistake", "Blunder")
+    ]
+    rows, total, pending_count, solved_count = list_puzzles(
+        platform=platform,
+        username=username,
+        classifications=cls_list or None,
+        status=status,
+        color=color,
+        limit=limit,
+        offset=offset,
+        db_path=DB_PATH,
+    )
+    return PuzzleListResponse(
+        puzzles=[PuzzleItem(**r) for r in rows],
+        total=total,
+        pending_count=pending_count,
+        solved_count=solved_count,
+    )
+
+
+@app.post("/api/puzzles/{puzzle_id}/attempt", response_model=PuzzleAttemptResponse)
+async def puzzle_attempt(puzzle_id: int, req: PuzzleAttemptRequest):
+    puzzle = get_puzzle_by_id(puzzle_id, db_path=DB_PATH)
+    if puzzle is None:
+        raise HTTPException(status_code=404, detail="Puzzle not found.")
+
+    try:
+        out = await engine_manager.evaluate_move(
+            fen=puzzle["fen_before"],
+            player_move_uci=req.player_move_uci,
+            mode=req.mode,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Engine evaluation error: {exc}") from exc
+
+    cr = out.classification_result
+    attempts, status = record_puzzle_attempt(
+        puzzle_id=puzzle_id,
+        solved=cr.accepted,
+        db_path=DB_PATH,
+    )
+    return PuzzleAttemptResponse(
+        puzzle_id=puzzle_id,
+        puzzle_solved=cr.accepted,
+        puzzle_status=status,
+        attempts=attempts,
+        classification=cr.classification,
+        accepted=cr.accepted,
+        win_pct_loss=cr.win_pct_loss,
+        win_pct_before=cr.win_pct_before,
+        win_pct_after=cr.win_pct_after,
+        eval_before_cp=out.eval_before_cp,
+        eval_after_cp=out.eval_after_cp,
+        best_move_uci=out.best_move_uci,
+        best_move_san=out.best_move_san,
+        player_move_san=out.player_move_san,
+        pv_san=out.pv_san,
+        pv_uci=out.pv_uci,
+        best_pv_san=out.best_pv_san,
+        engine_depth=out.engine_depth,
+    )
+
+
+@app.patch("/api/puzzles/{puzzle_id}")
+async def puzzle_update_status(puzzle_id: int, req: PuzzleStatusUpdateRequest):
+    ok = update_puzzle_status(puzzle_id=puzzle_id, status=req.status, db_path=DB_PATH)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Puzzle not found.")
+    return {"id": puzzle_id, "status": req.status}

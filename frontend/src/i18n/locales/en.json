@@ -10,7 +10,8 @@
   "mode": {
     "free": "Free Play",
     "openings": "Openings",
-    "positions": "FEN / GM Games"
+    "positions": "FEN / GM",
+    "puzzles": "Puzzles"
   },
   "config": {
     "title": "Settings",
@@ -127,5 +128,45 @@
     "customFenLabel": "Custom FEN",
     "retryPosition": "↺ Retry position",
     "empty": "No matching positions."
+  },
+  "puzzles": {
+    "importTitle": "Import Games (Chess.com / Lichess)",
+    "platform": "Platform",
+    "usernamePlaceholder": "Username (e.g. Hikaru, DrNykterstein)...",
+    "limitLabel": "Games limit",
+    "limitAll": "All",
+    "timeClassLabel": "Time control",
+    "timeAll": "All",
+    "importBtn": "Import & Analyze",
+    "cancelBtn": "Stop",
+    "resumeBtn": "Resume analysis ({{count}})",
+    "importingStatus": "Fetching games for {{username}}... ({{fetched}} fetched)",
+    "analyzingStatus": "Analyzing game {{done}}/{{total}} · ply {{move}}/{{moves}} · puzzles: {{puzzles}}",
+    "completedStatus": "Done! New games: {{imported}}, analyzed: {{analyzed}}, puzzles found: {{puzzles}}.",
+    "cancelledStatus": "Stopped. Analyzed {{analyzed}}/{{total}} games (puzzles: {{puzzles}}).",
+    "summaryLine": "Games: {{analyzed}}/{{total}} analyzed · Puzzles: {{pending}} pending, {{solved}} solved",
+    "accountAll": "All accounts",
+    "deleteAccountConfirm": "Delete all imported games and puzzles for {{username}} ({{platform}})?",
+    "statusPending": "Pending ({{count}})",
+    "statusSolved": "Solved ({{count}})",
+    "statusAll": "All",
+    "colorAll": "Both colors",
+    "colorWhite": "♔ White",
+    "colorBlack": "♚ Black",
+    "activeTitle": "Puzzle #{{id}} · move {{move}}",
+    "playedInGame": "In the game you played:",
+    "lossPct": "{{loss}}% loss",
+    "openGame": "View game ↗",
+    "findBetter": "Find a better move on the board!",
+    "showOriginalMistake": "Why was {{move}} a mistake?",
+    "skipBtn": "Skip",
+    "solvedTitle": "Puzzle solved!",
+    "solvedDetail": "Your move: {{move}} ({{label}}). Best: {{best}}.",
+    "nextPuzzle": "Next puzzle →",
+    "playFromHere": "Play vs Bot",
+    "retryPuzzle": "↺ Try again",
+    "emptyList": "No puzzles match your filters. Import games above to generate puzzles from your mistakes.",
+    "moveNumShort": "Move {{move}}",
+    "solvedBadge": "Solved"
   }
 }

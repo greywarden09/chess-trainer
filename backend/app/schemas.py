@@ -113,3 +113,113 @@ class HistoricalGameItem(BaseModel):
 
 class HistoricalGamesResponse(BaseModel):
     games: list[HistoricalGameItem]
+
+
+class ImportStartRequest(BaseModel):
+    platform: Literal["chesscom", "lichess"]
+    username: str = Field(..., min_length=1, max_length=64)
+    limit: int = Field(default=20, ge=0, le=5000)
+    time_class: str = Field(default="")
+    analyze: bool = True
+
+
+class AnalyzePendingRequest(BaseModel):
+    platform: str | None = None
+    username: str | None = None
+
+
+class BatchJobStatusSchema(BaseModel):
+    job_id: str
+    status: Literal["idle", "importing", "analyzing", "completed", "cancelled", "error"]
+    platform: str
+    username: str
+    fetched_games: int
+    imported_new: int
+    total_to_analyze: int
+    analyzed_games: int
+    current_game_label: str
+    current_move_index: int
+    current_game_moves: int
+    puzzles_created: int
+    error_message: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+
+
+class ImportedAccountSummary(BaseModel):
+    platform: str
+    username: str
+    games_count: int
+    analyzed_count: int
+    puzzles_count: int
+    pending_puzzles: int
+
+
+class ImportSummarySchema(BaseModel):
+    total_games: int
+    analyzed_games: int
+    pending_games: int
+    total_puzzles: int
+    pending_puzzles: int
+    solved_puzzles: int
+    accounts: list[ImportedAccountSummary]
+
+
+class ImportStatusResponse(BaseModel):
+    job: BatchJobStatusSchema
+    summary: ImportSummarySchema
+
+
+class PuzzleItem(BaseModel):
+    id: int
+    game_id: int
+    platform: str
+    username: str
+    player_color: Literal["white", "black"]
+    ply: int
+    move_number: int
+    fen_before: str
+    played_uci: str
+    played_san: str
+    best_uci: str
+    best_san: str
+    classification: Literal["Inaccuracy", "Mistake", "Blunder"]
+    win_pct_loss: float
+    eval_before_cp: int
+    eval_after_cp: int
+    pv_san: list[str]
+    pv_uci: list[str]
+    best_pv_san: list[str]
+    engine_depth: int
+    status: Literal["pending", "solved", "skipped"]
+    attempts: int
+    solved_at: str | None = None
+    game_url: str
+    game_white: str
+    game_black: str
+    game_result: str
+    game_time_class: str
+    game_played_at: str
+
+
+class PuzzleListResponse(BaseModel):
+    puzzles: list[PuzzleItem]
+    total: int
+    pending_count: int
+    solved_count: int
+
+
+class PuzzleAttemptRequest(BaseModel):
+    player_move_uci: str
+    mode: Literal["strict", "relaxed"] = "strict"
+
+
+class PuzzleAttemptResponse(EvaluateResponse):
+    puzzle_id: int
+    puzzle_solved: bool
+    puzzle_status: str
+    attempts: int
+
+
+class PuzzleStatusUpdateRequest(BaseModel):
+    status: Literal["pending", "solved", "skipped"]

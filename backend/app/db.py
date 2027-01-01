@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -55,6 +56,58 @@ CREATE TABLE IF NOT EXISTS historical_games (
     description_pl TEXT NOT NULL,
     description_en TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS imported_games (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    platform TEXT NOT NULL,
+    username TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    white TEXT NOT NULL,
+    black TEXT NOT NULL,
+    player_color TEXT NOT NULL,
+    result TEXT NOT NULL,
+    time_class TEXT NOT NULL DEFAULT '',
+    played_at TEXT NOT NULL DEFAULT '',
+    pgn TEXT NOT NULL,
+    analyzed INTEGER NOT NULL DEFAULT 0,
+    mistakes_count INTEGER NOT NULL DEFAULT 0,
+    imported_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(platform, external_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_imported_games_user ON imported_games(platform, username);
+CREATE INDEX IF NOT EXISTS idx_imported_games_analyzed ON imported_games(analyzed);
+
+CREATE TABLE IF NOT EXISTS puzzles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id INTEGER NOT NULL REFERENCES imported_games(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL,
+    username TEXT NOT NULL,
+    player_color TEXT NOT NULL,
+    ply INTEGER NOT NULL,
+    move_number INTEGER NOT NULL,
+    fen_before TEXT NOT NULL,
+    played_uci TEXT NOT NULL,
+    played_san TEXT NOT NULL,
+    best_uci TEXT NOT NULL,
+    best_san TEXT NOT NULL,
+    classification TEXT NOT NULL,
+    win_pct_loss REAL NOT NULL,
+    eval_before_cp INTEGER NOT NULL,
+    eval_after_cp INTEGER NOT NULL,
+    pv_san TEXT NOT NULL DEFAULT '[]',
+    pv_uci TEXT NOT NULL DEFAULT '[]',
+    best_pv_san TEXT NOT NULL DEFAULT '[]',
+    engine_depth INTEGER NOT NULL DEFAULT 16,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    solved_at TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(game_id, ply)
+);
+
+CREATE INDEX IF NOT EXISTS idx_puzzles_filter ON puzzles(platform, username, status, classification);
 """
 
 
@@ -286,3 +339,338 @@ def save_cached_explanation(
             """,
             (fen_key, player_uci, best_uci, engine_depth, model_name, language, explanation),
         )
+
+
+def upsert_imported_games(
+    games: list[dict[str, Any]],
+    db_path: Path = DB_PATH,
+) -> int:
+    """Insert newly fetched games, ignoring duplicates by (platform, external_id). Returns count inserted."""
+    if not games:
+        return 0
+    inserted = 0
+    with get_connection(db_path) as conn:
+        for g in games:
+            cur = conn.execute(
+                """
+                INSERT OR IGNORE INTO imported_games
+                    (platform, username, external_id, url, white, black, player_color,
+                     result, time_class, played_at, pgn)
+                VALUES
+                    (:platform, :username, :external_id, :url, :white, :black, :player_color,
+                     :result, :time_class, :played_at, :pgn)
+                """,
+                g,
+            )
+            if cur.rowcount > 0:
+                inserted += 1
+    return inserted
+
+
+def list_pending_games(
+    platform: str | None = None,
+    username: str | None = None,
+    db_path: Path = DB_PATH,
+) -> list[dict[str, Any]]:
+    clauses = ["analyzed = 0"]
+    params: list[Any] = []
+    if platform:
+        clauses.append("platform = ?")
+        params.append(platform)
+    if username:
+        clauses.append("username = ?")
+        params.append(username.strip().lower())
+    sql = f"""
+        SELECT id, platform, username, external_id, url, white, black, player_color,
+               result, time_class, played_at, pgn
+        FROM imported_games
+        WHERE {' AND '.join(clauses)}
+        ORDER BY played_at DESC, id DESC
+    """
+    with get_connection(db_path) as conn:
+        rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
+
+
+def mark_game_analyzed(
+    game_id: int,
+    mistakes_count: int,
+    analyzed_state: int = 1,
+    db_path: Path = DB_PATH,
+) -> None:
+    with get_connection(db_path) as conn:
+        conn.execute(
+            """
+            UPDATE imported_games
+            SET analyzed = ?, mistakes_count = ?
+            WHERE id = ?
+            """,
+            (analyzed_state, mistakes_count, game_id),
+        )
+
+
+def insert_puzzles_for_game(
+    puzzles: list[dict[str, Any]],
+    db_path: Path = DB_PATH,
+) -> int:
+    if not puzzles:
+        return 0
+    inserted = 0
+    with get_connection(db_path) as conn:
+        for p in puzzles:
+            cur = conn.execute(
+                """
+                INSERT OR IGNORE INTO puzzles
+                    (game_id, platform, username, player_color, ply, move_number,
+                     fen_before, played_uci, played_san, best_uci, best_san,
+                     classification, win_pct_loss, eval_before_cp, eval_after_cp,
+                     pv_san, pv_uci, best_pv_san, engine_depth)
+                VALUES
+                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    p["game_id"],
+                    p["platform"],
+                    p["username"],
+                    p["player_color"],
+                    p["ply"],
+                    p["move_number"],
+                    p["fen_before"],
+                    p["played_uci"],
+                    p["played_san"],
+                    p["best_uci"],
+                    p["best_san"],
+                    p["classification"],
+                    p["win_pct_loss"],
+                    p["eval_before_cp"],
+                    p["eval_after_cp"],
+                    json.dumps(p.get("pv_san", [])),
+                    json.dumps(p.get("pv_uci", [])),
+                    json.dumps(p.get("best_pv_san", [])),
+                    p.get("engine_depth", 16),
+                ),
+            )
+            if cur.rowcount > 0:
+                inserted += 1
+    return inserted
+
+
+def _hydrate_puzzle_row(row: sqlite3.Row) -> dict[str, Any]:
+    d = dict(row)
+    for field in ("pv_san", "pv_uci", "best_pv_san"):
+        raw = d.get(field)
+        if isinstance(raw, str):
+            try:
+                d[field] = json.loads(raw)
+            except json.JSONDecodeError:
+                d[field] = []
+    return d
+
+
+def list_puzzles(
+    platform: str = "",
+    username: str = "",
+    classifications: list[str] | None = None,
+    status: str = "pending",
+    color: str = "",
+    limit: int = 50,
+    offset: int = 0,
+    db_path: Path = DB_PATH,
+) -> tuple[list[dict[str, Any]], int, int, int]:
+    """Return (puzzles, filtered_total, pending_count, solved_count)."""
+    base_clauses: list[str] = []
+    base_params: list[Any] = []
+
+    if platform.strip():
+        base_clauses.append("p.platform = ?")
+        base_params.append(platform.strip().lower())
+    if username.strip():
+        base_clauses.append("p.username = ?")
+        base_params.append(username.strip().lower())
+    if classifications:
+        placeholders = ",".join("?" for _ in classifications)
+        base_clauses.append(f"p.classification IN ({placeholders})")
+        base_params.extend(classifications)
+    if color.strip() in ("white", "black"):
+        base_clauses.append("p.player_color = ?")
+        base_params.append(color.strip())
+
+    base_where = f"WHERE {' AND '.join(base_clauses)}" if base_clauses else ""
+
+    filter_clauses = list(base_clauses)
+    filter_params = list(base_params)
+    if status in ("pending", "solved", "skipped"):
+        filter_clauses.append("p.status = ?")
+        filter_params.append(status)
+    filter_where = f"WHERE {' AND '.join(filter_clauses)}" if filter_clauses else ""
+
+    sql = f"""
+        SELECT
+            p.id, p.game_id, p.platform, p.username, p.player_color,
+            p.ply, p.move_number, p.fen_before, p.played_uci, p.played_san,
+            p.best_uci, p.best_san, p.classification, p.win_pct_loss,
+            p.eval_before_cp, p.eval_after_cp, p.pv_san, p.pv_uci, p.best_pv_san,
+            p.engine_depth, p.status, p.attempts, p.solved_at,
+            g.url AS game_url, g.white AS game_white, g.black AS game_black,
+            g.result AS game_result, g.time_class AS game_time_class,
+            g.played_at AS game_played_at
+        FROM puzzles p
+        JOIN imported_games g ON g.id = p.game_id
+        {filter_where}
+        ORDER BY p.win_pct_loss DESC, g.played_at DESC, p.id ASC
+        LIMIT ? OFFSET ?
+    """
+
+    with get_connection(db_path) as conn:
+        rows = conn.execute(sql, [*filter_params, limit, offset]).fetchall()
+        total_row = conn.execute(
+            f"SELECT COUNT(*) AS cnt FROM puzzles p {filter_where}",
+            filter_params,
+        ).fetchone()
+        pending_row = conn.execute(
+            f"SELECT COUNT(*) AS cnt FROM puzzles p {base_where}"
+            + (" AND p.status = 'pending'" if base_where else " WHERE p.status = 'pending'"),
+            base_params,
+        ).fetchone()
+        solved_row = conn.execute(
+            f"SELECT COUNT(*) AS cnt FROM puzzles p {base_where}"
+            + (" AND p.status = 'solved'" if base_where else " WHERE p.status = 'solved'"),
+            base_params,
+        ).fetchone()
+
+    return (
+        [_hydrate_puzzle_row(r) for r in rows],
+        int(total_row["cnt"]) if total_row else 0,
+        int(pending_row["cnt"]) if pending_row else 0,
+        int(solved_row["cnt"]) if solved_row else 0,
+    )
+
+
+def get_puzzle_by_id(puzzle_id: int, db_path: Path = DB_PATH) -> dict[str, Any] | None:
+    sql = """
+        SELECT
+            p.id, p.game_id, p.platform, p.username, p.player_color,
+            p.ply, p.move_number, p.fen_before, p.played_uci, p.played_san,
+            p.best_uci, p.best_san, p.classification, p.win_pct_loss,
+            p.eval_before_cp, p.eval_after_cp, p.pv_san, p.pv_uci, p.best_pv_san,
+            p.engine_depth, p.status, p.attempts, p.solved_at,
+            g.url AS game_url, g.white AS game_white, g.black AS game_black,
+            g.result AS game_result, g.time_class AS game_time_class,
+            g.played_at AS game_played_at
+        FROM puzzles p
+        JOIN imported_games g ON g.id = p.game_id
+        WHERE p.id = ?
+    """
+    with get_connection(db_path) as conn:
+        row = conn.execute(sql, (puzzle_id,)).fetchone()
+        return _hydrate_puzzle_row(row) if row else None
+
+
+def record_puzzle_attempt(
+    puzzle_id: int,
+    solved: bool,
+    db_path: Path = DB_PATH,
+) -> tuple[int, str]:
+    with get_connection(db_path) as conn:
+        if solved:
+            conn.execute(
+                """
+                UPDATE puzzles
+                SET attempts = attempts + 1,
+                    status = 'solved',
+                    solved_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """,
+                (puzzle_id,),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE puzzles
+                SET attempts = attempts + 1
+                WHERE id = ?
+                """,
+                (puzzle_id,),
+            )
+        row = conn.execute(
+            "SELECT attempts, status FROM puzzles WHERE id = ?",
+            (puzzle_id,),
+        ).fetchone()
+        return (int(row["attempts"]), str(row["status"])) if row else (0, "pending")
+
+
+def update_puzzle_status(
+    puzzle_id: int,
+    status: str,
+    db_path: Path = DB_PATH,
+) -> bool:
+    with get_connection(db_path) as conn:
+        cur = conn.execute(
+            """
+            UPDATE puzzles
+            SET status = ?,
+                solved_at = CASE WHEN ? = 'solved' THEN CURRENT_TIMESTAMP ELSE NULL END
+            WHERE id = ?
+            """,
+            (status, status, puzzle_id),
+        )
+        return cur.rowcount > 0
+
+
+def get_import_summary(db_path: Path = DB_PATH) -> dict[str, Any]:
+    with get_connection(db_path) as conn:
+        games_row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total_games,
+                SUM(CASE WHEN analyzed = 1 THEN 1 ELSE 0 END) AS analyzed_games,
+                SUM(CASE WHEN analyzed = 0 THEN 1 ELSE 0 END) AS pending_games
+            FROM imported_games
+            """
+        ).fetchone()
+        puzzles_row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total_puzzles,
+                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending_puzzles,
+                SUM(CASE WHEN status = 'solved' THEN 1 ELSE 0 END) AS solved_puzzles
+            FROM puzzles
+            """
+        ).fetchone()
+        acct_rows = conn.execute(
+            """
+            SELECT
+                g.platform,
+                g.username,
+                COUNT(DISTINCT g.id) AS games_count,
+                SUM(CASE WHEN g.analyzed = 1 THEN 1 ELSE 0 END) AS analyzed_count,
+                (SELECT COUNT(*) FROM puzzles p WHERE p.platform = g.platform AND p.username = g.username) AS puzzles_count,
+                (SELECT COUNT(*) FROM puzzles p WHERE p.platform = g.platform AND p.username = g.username AND p.status = 'pending') AS pending_puzzles
+            FROM imported_games g
+            GROUP BY g.platform, g.username
+            ORDER BY MAX(g.imported_at) DESC
+            """
+        ).fetchall()
+
+    return {
+        "total_games": int(games_row["total_games"] or 0) if games_row else 0,
+        "analyzed_games": int(games_row["analyzed_games"] or 0) if games_row else 0,
+        "pending_games": int(games_row["pending_games"] or 0) if games_row else 0,
+        "total_puzzles": int(puzzles_row["total_puzzles"] or 0) if puzzles_row else 0,
+        "pending_puzzles": int(puzzles_row["pending_puzzles"] or 0) if puzzles_row else 0,
+        "solved_puzzles": int(puzzles_row["solved_puzzles"] or 0) if puzzles_row else 0,
+        "accounts": [dict(r) for r in acct_rows],
+    }
+
+
+def delete_imported_account(
+    platform: str,
+    username: str,
+    db_path: Path = DB_PATH,
+) -> int:
+    with get_connection(db_path) as conn:
+        cur = conn.execute(
+            "DELETE FROM imported_games WHERE platform = ? AND username = ?",
+            (platform.strip().lower(), username.strip().lower()),
+        )
+        return cur.rowcount

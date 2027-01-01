@@ -6,9 +6,13 @@ import type {
   ExplainResponse,
   HealthResponse,
   HistoricalGameItem,
+  ImportStatusResponse,
   OpeningItem,
   OpeningMoveResponse,
   OpeningStrategy,
+  Platform,
+  PuzzleAttemptResponse,
+  PuzzleListResponse,
 } from "../types";
 
 const API_BASE = "/api";
@@ -99,4 +103,78 @@ export async function fetchHistoricalGames(
     `/positions/historical${qs ? `?${qs}` : ""}`
   );
   return data.games;
+}
+
+export function startImport(params: {
+  platform: Platform;
+  username: string;
+  limit: number;
+  time_class: string;
+  analyze?: boolean;
+}): Promise<ImportStatusResponse> {
+  return postJson<ImportStatusResponse>("/import/start", params);
+}
+
+export function analyzePendingGames(params?: {
+  platform?: string;
+  username?: string;
+}): Promise<ImportStatusResponse> {
+  return postJson<ImportStatusResponse>("/import/analyze-pending", params ?? {});
+}
+
+export function fetchImportStatus(): Promise<ImportStatusResponse> {
+  return requestJson<ImportStatusResponse>("/import/status");
+}
+
+export function cancelImport(): Promise<ImportStatusResponse> {
+  return postJson<ImportStatusResponse>("/import/cancel", {});
+}
+
+export function deleteImportedAccount(
+  platform: string,
+  username: string
+): Promise<{ deleted_games: number }> {
+  const params = new URLSearchParams({ platform, username });
+  return requestJson<{ deleted_games: number }>(`/import/account?${params.toString()}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchPuzzles(params: {
+  platform?: string;
+  username?: string;
+  classifications?: string[];
+  status?: string;
+  color?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<PuzzleListResponse> {
+  const qs = new URLSearchParams();
+  if (params.platform) qs.set("platform", params.platform);
+  if (params.username) qs.set("username", params.username);
+  if (params.classifications && params.classifications.length > 0) {
+    qs.set("classification", params.classifications.join(","));
+  }
+  if (params.status) qs.set("status", params.status);
+  if (params.color) qs.set("color", params.color);
+  if (params.limit) qs.set("limit", String(params.limit));
+  if (params.offset) qs.set("offset", String(params.offset));
+  return requestJson<PuzzleListResponse>(`/puzzles?${qs.toString()}`);
+}
+
+export function attemptPuzzle(
+  puzzleId: number,
+  params: { player_move_uci: string; mode: EvalMode }
+): Promise<PuzzleAttemptResponse> {
+  return postJson<PuzzleAttemptResponse>(`/puzzles/${puzzleId}/attempt`, params);
+}
+
+export function updatePuzzleStatus(
+  puzzleId: number,
+  status: "pending" | "solved" | "skipped"
+): Promise<{ id: number; status: string }> {
+  return requestJson<{ id: number; status: string }>(`/puzzles/${puzzleId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
 }

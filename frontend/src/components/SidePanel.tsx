@@ -5,6 +5,7 @@ import {
   SUPPORTED_LANGUAGES,
   type AppLanguage,
 } from "../i18n";
+import { PuzzlesPanel, type SidePanelPuzzles } from "./PuzzlesPanel";
 import type {
   BookMoveItem,
   BotElo,
@@ -93,6 +94,7 @@ interface SidePanelProps {
   config: SidePanelConfig;
   openings: SidePanelOpenings;
   positions: SidePanelPositions;
+  puzzles: SidePanelPuzzles;
   feedback: SidePanelFeedback;
   pv: SidePanelPv;
   moveHistory: string[];
@@ -351,6 +353,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
   config,
   openings,
   positions,
+  puzzles,
   feedback,
   pv,
   moveHistory,
@@ -418,7 +421,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
         </div>
       </div>
 
-      <div className="mode-tabs three-cols">
+      <div className="mode-tabs four-cols">
         <button
           className={config.activeTab === "free" ? "active" : ""}
           onClick={() => config.onTabChange("free")}
@@ -437,10 +440,25 @@ export const SidePanel: React.FC<SidePanelProps> = ({
         >
           {t("mode.positions")}
         </button>
+        <button
+          className={config.activeTab === "puzzles" ? "active" : ""}
+          onClick={() => config.onTabChange("puzzles")}
+        >
+          {t("mode.puzzles")}
+        </button>
       </div>
 
       {config.activeTab === "positions" ? (
         <PositionsPanel positions={positions} lang={currentLang} />
+      ) : config.activeTab === "puzzles" ? (
+        <>
+          {feedback.statusMessage && <div className="status-bar">{feedback.statusMessage}</div>}
+          <PuzzlesPanel
+            puzzlesState={puzzles}
+            busy={feedback.busy}
+            rejectionNode={<RejectionCard feedback={feedback} pv={pv} />}
+          />
+        </>
       ) : (
         <>
           <div className="action-bar">

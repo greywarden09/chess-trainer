@@ -10,7 +10,8 @@
   "mode": {
     "free": "Gra swobodna",
     "openings": "Debiuty",
-    "positions": "FEN / Partie GM"
+    "positions": "FEN / GM",
+    "puzzles": "Zadania"
   },
   "config": {
     "title": "Ustawienia",
@@ -127,5 +128,45 @@
     "customFenLabel": "Własny FEN",
     "retryPosition": "↺ Powtórz pozycję",
     "empty": "Brak pasujących pozycji."
+  },
+  "puzzles": {
+    "importTitle": "Import partii (Chess.com / Lichess)",
+    "platform": "Platforma",
+    "usernamePlaceholder": "Nick gracza (np. Hikaru, DrNykterstein)...",
+    "limitLabel": "Liczba partii",
+    "limitAll": "Wszystkie",
+    "timeClassLabel": "Tempo",
+    "timeAll": "Wszystkie",
+    "importBtn": "Pobierz i analizuj",
+    "cancelBtn": "Zatrzymaj",
+    "resumeBtn": "Wznów analizę ({{count}})",
+    "importingStatus": "Pobieranie partii dla {{username}}... ({{fetched}} pobrano)",
+    "analyzingStatus": "Analiza partii {{done}}/{{total}} · ruch {{move}}/{{moves}} · zadania: {{puzzles}}",
+    "completedStatus": "Gotowe! Nowe partie: {{imported}}, przeanalizowano: {{analyzed}}, znaleziono zadań: {{puzzles}}.",
+    "cancelledStatus": "Zatrzymano. Przeanalizowano {{analyzed}}/{{total}} partii (zadania: {{puzzles}}).",
+    "summaryLine": "Partie: {{analyzed}}/{{total}} przeanalizowane · Zadania: {{pending}} do zrobienia, {{solved}} rozwiązane",
+    "accountAll": "Wszystkie konta",
+    "deleteAccountConfirm": "Usunąć wszystkie zaimportowane partie i zadania dla {{username}} ({{platform}})?",
+    "statusPending": "Do zrobienia ({{count}})",
+    "statusSolved": "Rozwiązane ({{count}})",
+    "statusAll": "Wszystkie",
+    "colorAll": "Oba kolory",
+    "colorWhite": "♔ Białe",
+    "colorBlack": "♚ Czarne",
+    "activeTitle": "Zadanie #{{id}} · ruch {{move}}",
+    "playedInGame": "W partii zagrałeś:",
+    "lossPct": "strata {{loss}}%",
+    "openGame": "Zobacz partię ↗",
+    "findBetter": "Znajdź lepszy ruch na szachownicy!",
+    "showOriginalMistake": "Pokaż dlaczego {{move}} był błędem",
+    "skipBtn": "Pomiń",
+    "solvedTitle": "Zadanie rozwiązane!",
+    "solvedDetail": "Twój ruch: {{move}} ({{label}}). Najlepszy: {{best}}.",
+    "nextPuzzle": "Następne zadanie →",
+    "playFromHere": "Dograj z botem",
+    "retryPuzzle": "↺ Spróbuj ponownie",
+    "emptyList": "Brak zadań dla wybranych filtrów. Zaimportuj partie powyżej, aby wygenerować zadania ze swoich błędów.",
+    "moveNumShort": "Ruch {{move}}",
+    "solvedBadge": "Rozwiązane"
   }
 }
