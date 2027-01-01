@@ -95,3 +95,21 @@ class OpeningMoveResponse(BaseModel):
     opening_name: str | None = None
     opening_eco: str | None = None
     line_completed: bool = False
+
+
+class HistoricalGameItem(BaseModel):
+    id: int
+    title_pl: str
+    title_en: str
+    white: str
+    black: str
+    year: int
+    event: str
+    category: str
+    fen: str
+    description_pl: str
+    description_en: str
+
+
+class HistoricalGamesResponse(BaseModel):
+    games: list[HistoricalGameItem]

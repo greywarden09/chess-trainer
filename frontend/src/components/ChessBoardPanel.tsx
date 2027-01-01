@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import type { Arrow, Square } from "react-chessboard/dist/chessboard/types";
@@ -95,6 +95,33 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   const { t } = useTranslation();
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const [boardWidth, setBoardWidth] = useState<number>(560);
+
+  useEffect(() => {
+    setSelectedSquare(null);
+    setPendingPromotion(null);
+  }, [fen, orientation]);
+
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      const next = Math.max(260, Math.floor(el.getBoundingClientRect().width));
+      setBoardWidth((prev) => (prev === next ? prev : next));
+    };
+
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateWidth);
+      return () => window.removeEventListener("resize", updateWidth);
+    }
+
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [showEvalBar]);
 
   const boardState = useMemo(() => {
     try {
@@ -210,7 +237,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
 
       <div className="board-panel">
         {showEvalBar && (
-          <div className="eval-bar" title={t("board.evalTooltip", { eval: evalLabel })}>
+          <div
+            className="eval-bar"
+            style={{ height: boardWidth }}
+            title={t("board.evalTooltip", { eval: evalLabel })}
+          >
             <div
               className="eval-bar-white"
               style={{
@@ -229,7 +260,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
           </div>
         )}
 
-        <div className="board-wrapper">
+        <div className="board-wrapper" ref={wrapperRef}>
           {pvBanner && (
             <div className="pv-banner">
               <span>{pvBanner}</span>
@@ -241,13 +272,18 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             </div>
           )}
 
-          <div className="board-stage">
+          <div
+            className="board-stage"
+            style={{ width: boardWidth, height: boardWidth }}
+          >
             <Chessboard
               id="chess-trainer-board"
+              boardWidth={boardWidth}
               position={fen}
               boardOrientation={orientation}
               onPieceDrop={handlePieceDrop}
               onSquareClick={handleSquareClick}
+              onPromotionCheck={() => false}
               customArrows={arrows}
               customSquareStyles={customSquareStyles}
               arePiecesDraggable={!disabled && !pendingPromotion}
@@ -263,8 +299,8 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                   className="square-badge"
                   title={t(`classification.${badge.classification}`)}
                   style={{
-                    left: `calc(${badgePos.left} + 12.5% - 14px)`,
-                    top: `calc(${badgePos.top} - 6px)`,
+                    left: `calc(${badgePos.left} + 12.5% - 22px)`,
+                    top: `calc(${badgePos.top} + 2px)`,
                     backgroundColor: badgeInfo.bg,
                   }}
                 >

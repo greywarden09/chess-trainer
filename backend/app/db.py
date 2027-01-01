@@ -41,6 +41,20 @@ CREATE TABLE IF NOT EXISTS explanation_cache (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (fen_key, player_uci, best_uci, engine_depth, model_name, language)
 );
+
+CREATE TABLE IF NOT EXISTS historical_games (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title_pl TEXT NOT NULL,
+    title_en TEXT NOT NULL,
+    white TEXT NOT NULL,
+    black TEXT NOT NULL,
+    year INTEGER NOT NULL,
+    event TEXT NOT NULL,
+    category TEXT NOT NULL,
+    fen TEXT NOT NULL,
+    description_pl TEXT NOT NULL,
+    description_en TEXT NOT NULL
+);
 """
 
 
@@ -92,10 +106,62 @@ def _migrate_explanation_cache(conn: sqlite3.Connection) -> None:
     )
 
 
+def _seed_historical_games(conn: sqlite3.Connection) -> None:
+    row = conn.execute("SELECT COUNT(*) AS cnt FROM historical_games").fetchone()
+    if row and int(row["cnt"]) > 0:
+        return
+
+    from app.historical_games_data import HISTORICAL_GAMES
+
+    conn.executemany(
+        """
+        INSERT INTO historical_games
+            (title_pl, title_en, white, black, year, event, category, fen, description_pl, description_en)
+        VALUES
+            (:title_pl, :title_en, :white, :black, :year, :event, :category, :fen, :description_pl, :description_en)
+        """,
+        HISTORICAL_GAMES,
+    )
+
+
 def init_db(db_path: Path = DB_PATH) -> None:
     with get_connection(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
         _migrate_explanation_cache(conn)
+        _seed_historical_games(conn)
+
+
+def list_historical_games(
+    query: str = "",
+    category: str = "",
+    db_path: Path = DB_PATH,
+) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+
+    if category.strip():
+        clauses.append("LOWER(category) = LOWER(?)")
+        params.append(category.strip())
+
+    if query.strip():
+        clauses.append(
+            "(LOWER(title_pl) LIKE LOWER(?) OR LOWER(title_en) LIKE LOWER(?) "
+            "OR LOWER(white) LIKE LOWER(?) OR LOWER(black) LIKE LOWER(?) "
+            "OR LOWER(event) LIKE LOWER(?) OR CAST(year AS TEXT) LIKE ?)"
+        )
+        q_like = f"%{query.strip()}%"
+        params.extend([q_like] * 6)
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    sql = f"""
+        SELECT id, title_pl, title_en, white, black, year, event, category, fen, description_pl, description_en
+        FROM historical_games
+        {where_sql}
+        ORDER BY year DESC, id ASC
+    """
+    with get_connection(db_path) as conn:
+        rows = conn.execute(sql, params).fetchall()
+        return [dict(r) for r in rows]
 
 
 def count_openings(db_path: Path = DB_PATH) -> int:

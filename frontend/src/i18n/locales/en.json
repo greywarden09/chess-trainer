@@ -9,7 +9,8 @@
   },
   "mode": {
     "free": "Free Play",
-    "openings": "Opening Drill"
+    "openings": "Openings",
+    "positions": "FEN / GM Games"
   },
   "config": {
     "title": "Settings",
@@ -109,5 +110,22 @@
     "title": "Move history",
     "empty": "No moves played yet.",
     "copyPgn": "📋 Copy PGN"
+  },
+  "positions": {
+    "customFenTitle": "Custom Position (FEN)",
+    "fenPlaceholder": "Paste FEN (e.g. 1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1)...",
+    "loadFen": "Load FEN",
+    "invalidFen": "Invalid FEN string.",
+    "historicalTitle": "Historical GM Games & Endgames",
+    "searchPlaceholder": "Search player, game, or year (e.g. Kasparov, Fischer, 1972)...",
+    "all": "All",
+    "endgame": "Endgames",
+    "attack": "Attack",
+    "tactics": "Tactics",
+    "playFromHere": "Play from here",
+    "activePosition": "Loaded position",
+    "customFenLabel": "Custom FEN",
+    "retryPosition": "↺ Retry position",
+    "empty": "No matching positions."
   }
 }

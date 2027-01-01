@@ -5,6 +5,7 @@ import type {
   EvaluateResponse,
   ExplainResponse,
   HealthResponse,
+  HistoricalGameItem,
   OpeningItem,
   OpeningMoveResponse,
   OpeningStrategy,
@@ -84,4 +85,18 @@ export function fetchOpeningMove(params: {
   player_move_uci?: string | null;
 }): Promise<OpeningMoveResponse> {
   return postJson<OpeningMoveResponse>("/openings/move", params);
+}
+
+export async function fetchHistoricalGames(
+  q = "",
+  category = ""
+): Promise<HistoricalGameItem[]> {
+  const params = new URLSearchParams();
+  if (q.trim()) params.set("q", q.trim());
+  if (category.trim()) params.set("category", category.trim());
+  const qs = params.toString();
+  const data = await requestJson<{ games: HistoricalGameItem[] }>(
+    `/positions/historical${qs ? `?${qs}` : ""}`
+  );
+  return data.games;
 }

@@ -20,6 +20,7 @@ from app.db import (
     get_opening_by_id,
     get_opening_for_fen,
     init_db,
+    list_historical_games,
     normalize_fen,
     search_openings,
 )
@@ -33,6 +34,8 @@ from app.schemas import (
     EvaluateResponse,
     ExplainRequest,
     ExplainResponse,
+    HistoricalGameItem,
+    HistoricalGamesResponse,
     OpeningItem,
     OpeningMoveRequest,
     OpeningMoveResponse,
@@ -238,6 +241,15 @@ async def openings_search(
 ):
     rows = search_openings(query=q, eco=eco, limit=limit, db_path=DB_PATH)
     return OpeningSearchResponse(openings=[OpeningItem(**r) for r in rows])
+
+
+@app.get("/api/positions/historical", response_model=HistoricalGamesResponse)
+async def historical_positions(
+    q: str = Query(default="", description="Search by player, title, event, or year"),
+    category: str = Query(default="", description="Filter by category (endgame, attack, tactics)"),
+):
+    rows = list_historical_games(query=q, category=category, db_path=DB_PATH)
+    return HistoricalGamesResponse(games=[HistoricalGameItem(**r) for r in rows])
 
 
 @app.post("/api/openings/move", response_model=OpeningMoveResponse)

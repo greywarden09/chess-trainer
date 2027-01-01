@@ -9,7 +9,8 @@
   },
   "mode": {
     "free": "Gra swobodna",
-    "openings": "Nauka debiutów"
+    "openings": "Debiuty",
+    "positions": "FEN / Partie GM"
   },
   "config": {
     "title": "Ustawienia",
@@ -109,5 +110,22 @@
     "title": "Historia ruchów",
     "empty": "Brak wykonanych ruchów.",
     "copyPgn": "📋 Kopiuj PGN"
+  },
+  "positions": {
+    "customFenTitle": "Własna pozycja (FEN)",
+    "fenPlaceholder": "Wklej FEN (np. 1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1)...",
+    "loadFen": "Wczytaj FEN",
+    "invalidFen": "Nieprawidłowy zapis FEN.",
+    "historicalTitle": "Partie historyczne i końcówki",
+    "searchPlaceholder": "Szukaj gracza, partii lub roku (np. Kasparov, Fischer, 1972)...",
+    "all": "Wszystkie",
+    "endgame": "Końcówki",
+    "attack": "Atak",
+    "tactics": "Taktyka",
+    "playFromHere": "Graj z tej pozycji",
+    "activePosition": "Wczytana pozycja",
+    "customFenLabel": "Własny FEN",
+    "retryPosition": "↺ Powtórz pozycję",
+    "empty": "Brak pasujących pozycji."
   }
 }

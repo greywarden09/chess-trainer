@@ -95,3 +95,22 @@ def test_openings_move_in_book_and_out_of_book():
         oob_data = res_oob.json()
         assert oob_data["player_in_book"] is False
         assert len(oob_data["moves"]) > 0
+
+
+def test_historical_positions_valid_fens_and_filters():
+    with TestClient(app) as client:
+        res = client.get("/api/positions/historical")
+        assert res.status_code == 200
+        games = res.json()["games"]
+        assert len(games) >= 12
+        for g in games:
+            board = chess.Board(g["fen"])
+            assert board.is_valid(), f"Invalid FEN in historical game {g['title_en']}"
+
+        endgames = client.get("/api/positions/historical?category=endgame").json()["games"]
+        assert len(endgames) >= 4
+        assert all(g["category"] == "endgame" for g in endgames)
+
+        kasparov = client.get("/api/positions/historical?q=Kasparov").json()["games"]
+        assert len(kasparov) >= 1
+        assert any("Kasparov" in g["white"] for g in kasparov)

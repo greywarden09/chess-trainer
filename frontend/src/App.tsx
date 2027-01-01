@@ -17,6 +17,7 @@ import {
   fetchBotMove,
   fetchExplanation,
   fetchHealth,
+  fetchHistoricalGames,
   fetchOpeningMove,
   searchOpenings,
 } from "./services/api";
@@ -27,8 +28,11 @@ import type {
   ExplainResponse,
   GameMode,
   HealthResponse,
+  HistoricalCategory,
+  HistoricalGameItem,
   OpeningItem,
   OpeningStrategy,
+  PanelTab,
   RejectedAttempt,
   Side,
   SquareBadge,
@@ -40,6 +44,55 @@ interface LocalizedMsg {
 }
 
 const START_FEN = new Chess().fen();
+const SETTINGS_KEY = "chess_trainer_settings";
+const VALID_BOT_ELOS: BotElo[] = [800, 1200, 1500, 1800, 2200, "Max"];
+
+interface SavedSettings {
+  side: Side;
+  botElo: BotElo;
+  evalMode: EvalMode;
+  autoExplainAfter: number;
+  openingStrategy: OpeningStrategy;
+}
+
+const DEFAULT_SETTINGS: SavedSettings = {
+  side: "white",
+  botElo: 1500,
+  evalMode: "strict",
+  autoExplainAfter: 0,
+  openingStrategy: "mainline",
+};
+
+function loadSavedSettings(): SavedSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<SavedSettings>;
+    return {
+      side: parsed.side === "black" ? "black" : "white",
+      botElo: VALID_BOT_ELOS.includes(parsed.botElo as BotElo)
+        ? (parsed.botElo as BotElo)
+        : DEFAULT_SETTINGS.botElo,
+      evalMode: parsed.evalMode === "relaxed" ? "relaxed" : "strict",
+      autoExplainAfter:
+        parsed.autoExplainAfter === 2 || parsed.autoExplainAfter === 3
+          ? parsed.autoExplainAfter
+          : 0,
+      openingStrategy:
+        parsed.openingStrategy === "weighted_variants" ? "weighted_variants" : "mainline",
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function saveSettings(settings: SavedSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    return;
+  }
+}
 
 function applyUciMove(chess: Chess, uci: string) {
   return chess.move({
@@ -96,13 +149,14 @@ function buildConsequenceArrows(attempt: RejectedAttempt): Arrow[] {
 }
 
 function buildPgn(
+  initialFen: string,
   moveHistory: string[],
   side: Side,
   mode: GameMode,
   botElo: BotElo,
   openingLabel: string | null
 ): string {
-  const board = new Chess();
+  const board = initialFen === START_FEN ? new Chess() : new Chess(initialFen);
   for (const san of moveHistory) {
     board.move(san);
   }
@@ -133,6 +187,9 @@ function buildPgn(
     "Result",
     result
   );
+  if (initialFen !== START_FEN) {
+    board.header("SetUp", "1", "FEN", initialFen);
+  }
   if (openingLabel) {
     board.header("Opening", openingLabel);
   }
@@ -165,14 +222,19 @@ async function copyToClipboard(text: string): Promise<boolean> {
 
 export default function App() {
   const { t, i18n } = useTranslation();
+  const initialSettings = useMemo(() => loadSavedSettings(), []);
 
   const [mode, setMode] = useState<GameMode>("free");
-  const [side, setSide] = useState<Side>("white");
-  const [botElo, setBotElo] = useState<BotElo>(1500);
-  const [evalMode, setEvalMode] = useState<EvalMode>("strict");
-  const [autoExplainAfter, setAutoExplainAfter] = useState<number>(0);
+  const [activeTab, setActiveTab] = useState<PanelTab>("free");
+  const [side, setSide] = useState<Side>(initialSettings.side);
+  const [botElo, setBotElo] = useState<BotElo>(initialSettings.botElo);
+  const [evalMode, setEvalMode] = useState<EvalMode>(initialSettings.evalMode);
+  const [autoExplainAfter, setAutoExplainAfter] = useState<number>(
+    initialSettings.autoExplainAfter
+  );
   const [muted, setMutedState] = useState<boolean>(() => isMuted());
 
+  const [initialFen, setInitialFen] = useState<string>(START_FEN);
   const [fen, setFen] = useState<string>(START_FEN);
   const [fenHistory, setFenHistory] = useState<string[]>([START_FEN]);
   const [moveHistory, setMoveHistory] = useState<string[]>([]);
@@ -196,16 +258,29 @@ export default function App() {
   const [openingQuery, setOpeningQuery] = useState<string>("");
   const [openingResults, setOpeningResults] = useState<OpeningItem[]>([]);
   const [selectedOpening, setSelectedOpening] = useState<OpeningItem | null>(null);
-  const [openingStrategy, setOpeningStrategy] = useState<OpeningStrategy>("mainline");
+  const [openingStrategy, setOpeningStrategy] = useState<OpeningStrategy>(
+    initialSettings.openingStrategy
+  );
   const [activeOpeningLabel, setActiveOpeningLabel] = useState<string | null>(null);
   const [outOfBookHints, setOutOfBookHints] = useState<BookMoveItem[] | null>(null);
   const [openingCompleted, setOpeningCompleted] = useState<boolean>(false);
   const [hintArrow, setHintArrow] = useState<Arrow | null>(null);
 
+  const [historicalQuery, setHistoricalQuery] = useState<string>("");
+  const [historicalCategory, setHistoricalCategory] = useState<HistoricalCategory>("");
+  const [historicalGames, setHistoricalGames] = useState<HistoricalGameItem[]>([]);
+  const [activeHistorical, setActiveHistorical] = useState<HistoricalGameItem | null>(null);
+
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const pvTimerRef = useRef<number | null>(null);
+  const sessionRef = useRef<number>(0);
+  const didInitRef = useRef<boolean>(false);
 
   const currentLang = (i18n.language || "pl").slice(0, 2);
+
+  useEffect(() => {
+    saveSettings({ side, botElo, evalMode, autoExplainAfter, openingStrategy });
+  }, [side, botElo, evalMode, autoExplainAfter, openingStrategy]);
 
   useEffect(() => {
     document.documentElement.lang = currentLang;
@@ -223,6 +298,16 @@ export default function App() {
     }, 200);
     return () => window.clearTimeout(handle);
   }, [mode, openingQuery]);
+
+  useEffect(() => {
+    if (activeTab !== "positions") return;
+    const handle = window.setTimeout(() => {
+      fetchHistoricalGames(historicalQuery, historicalCategory)
+        .then(setHistoricalGames)
+        .catch(() => setHistoricalGames([]));
+    }, 180);
+    return () => window.clearTimeout(handle);
+  }, [activeTab, historicalQuery, historicalCategory]);
 
   useEffect(() => {
     if (!pvPlaying || !rejectedAttempt) {
@@ -296,13 +381,20 @@ export default function App() {
   }, [currentLang, consequencesRevealed, rejectedAttempt, explanation, explanationLoading, triggerExplanation]);
 
   const requestBotReply = useCallback(
-    async (currentFen: string, elo: BotElo, currentHistory: string[], currentFens: string[]) => {
+    async (
+      currentFen: string,
+      elo: BotElo,
+      currentHistory: string[],
+      currentFens: string[],
+      sessionId: number
+    ) => {
       if (new Chess(currentFen).isGameOver()) return;
 
       setBusy(true);
       setStatusMsg({ key: "status.botThinking" });
       try {
         const botRes = await fetchBotMove({ fen: currentFen, bot_elo: elo });
+        if (sessionRef.current !== sessionId) return;
         const nextBoard = new Chess(currentFen);
         const applied = applyUciMove(nextBoard, botRes.move_uci);
         if (applied) {
@@ -314,10 +406,14 @@ export default function App() {
           playSoundForMove(applied.captured);
         }
       } catch (err) {
-        setStatusMsg({ key: "status.botError", params: { message: (err as Error).message } });
+        if (sessionRef.current === sessionId) {
+          setStatusMsg({ key: "status.botError", params: { message: (err as Error).message } });
+        }
       } finally {
-        setBusy(false);
-        setStatusMsg(null);
+        if (sessionRef.current === sessionId) {
+          setBusy(false);
+          setStatusMsg(null);
+        }
       }
     },
     []
@@ -329,12 +425,14 @@ export default function App() {
       strategy: OpeningStrategy,
       openingId: number | null,
       currentHistory: string[],
-      currentFens: string[]
+      currentFens: string[],
+      sessionId: number
     ) => {
       setBusy(true);
       setStatusMsg({ key: "status.checkingBook" });
       try {
         const res = await fetchOpeningMove({ fen: currentFen, strategy, opening_id: openingId });
+        if (sessionRef.current !== sessionId) return;
         const label = formatOpeningLabel(res.opening_eco, res.opening_name);
         if (label) setActiveOpeningLabel(label);
 
@@ -354,10 +452,14 @@ export default function App() {
           setOpeningCompleted(true);
         }
       } catch (err) {
-        setStatusMsg({ key: "status.openingError", params: { message: (err as Error).message } });
+        if (sessionRef.current === sessionId) {
+          setStatusMsg({ key: "status.openingError", params: { message: (err as Error).message } });
+        }
       } finally {
-        setBusy(false);
-        setStatusMsg(null);
+        if (sessionRef.current === sessionId) {
+          setBusy(false);
+          setStatusMsg(null);
+        }
       }
     },
     []
@@ -374,11 +476,17 @@ export default function App() {
       nextMode: GameMode = mode,
       nextSide: Side = side,
       nextOpening: OpeningItem | null = selectedOpening,
-      nextStrategy: OpeningStrategy = openingStrategy
+      nextStrategy: OpeningStrategy = openingStrategy,
+      startFen: string = START_FEN,
+      historical: HistoricalGameItem | null = null
     ) => {
+      const sessionId = ++sessionRef.current;
       clearAttemptFeedback();
-      setFen(START_FEN);
-      setFenHistory([START_FEN]);
+      setBusy(false);
+      setStatusMsg(null);
+      setInitialFen(startFen);
+      setFen(startFen);
+      setFenHistory([startFen]);
       setMoveHistory([]);
       setLastMoveSquares(null);
       setBadge(null);
@@ -388,18 +496,22 @@ export default function App() {
       setOutOfBookHints(null);
       setOpeningCompleted(false);
       setHintArrow(null);
+      setActiveHistorical(historical);
       setActiveOpeningLabel(formatOpeningLabel(nextOpening?.eco, nextOpening?.name));
 
-      if (nextSide === "black") {
+      const startTurn = new Chess(startFen).turn();
+      const playerTurn = nextSide === "white" ? "w" : "b";
+      if (startTurn !== playerTurn) {
         if (nextMode === "free") {
-          void requestBotReply(START_FEN, botElo, [], [START_FEN]);
+          void requestBotReply(startFen, botElo, [], [startFen], sessionId);
         } else {
           void requestOpeningBotReply(
-            START_FEN,
+            startFen,
             nextStrategy,
             nextOpening?.id ?? null,
             [],
-            [START_FEN]
+            [startFen],
+            sessionId
           );
         }
       }
@@ -416,8 +528,37 @@ export default function App() {
     ]
   );
 
+  const handleLoadCustomFen = (rawFen: string): string | null => {
+    const trimmed = rawFen.trim();
+    let parsed: Chess;
+    try {
+      parsed = new Chess(trimmed);
+    } catch {
+      return t("positions.invalidFen");
+    }
+    if (!confirmResetIfActive()) return null;
+    const normalizedFen = parsed.fen();
+    const nextSide: Side = parsed.turn() === "w" ? "white" : "black";
+    setMode("free");
+    setActiveTab("free");
+    setSide(nextSide);
+    startNewGame("free", nextSide, selectedOpening, openingStrategy, normalizedFen, null);
+    return null;
+  };
+
+  const handleSelectHistorical = (game: HistoricalGameItem) => {
+    if (!confirmResetIfActive()) return;
+    const parsed = new Chess(game.fen);
+    const nextSide: Side = parsed.turn() === "w" ? "white" : "black";
+    setMode("free");
+    setActiveTab("free");
+    setSide(nextSide);
+    startNewGame("free", nextSide, selectedOpening, openingStrategy, parsed.fen(), game);
+  };
+
   const handleUndo = () => {
     if (busy || moveHistory.length === 0) return;
+    sessionRef.current += 1;
     const playerTurn = side === "white" ? "w" : "b";
     const currentTurn = new Chess(fen).turn();
     const pliesToPop = currentTurn === playerTurn && moveHistory.length >= 2 ? 2 : 1;
@@ -471,7 +612,8 @@ export default function App() {
     playerUci: string,
     targetSquare: string,
     nextHistory: string[],
-    nextFens: string[]
+    nextFens: string[],
+    sessionId: number
   ) => {
     setBusy(true);
     setStatusMsg({ key: "status.checkingTheory" });
@@ -482,6 +624,7 @@ export default function App() {
         opening_id: selectedOpening?.id ?? null,
         player_move_uci: playerUci,
       });
+      if (sessionRef.current !== sessionId) return;
       const label = formatOpeningLabel(res.opening_eco, res.opening_name);
       if (label) setActiveOpeningLabel(label);
 
@@ -502,6 +645,7 @@ export default function App() {
       if (res.selected_move_uci) {
         const replyUci = res.selected_move_uci;
         window.setTimeout(() => {
+          if (sessionRef.current !== sessionId) return;
           const replyBoard = new Chess(fenAfter);
           const applied = applyUciMove(replyBoard, replyUci);
           if (applied) {
@@ -518,11 +662,15 @@ export default function App() {
         setOpeningCompleted(true);
       }
     } catch (err) {
-      setFen(fenBefore);
-      setStatusMsg({ key: "status.openingApiError", params: { message: (err as Error).message } });
+      if (sessionRef.current === sessionId) {
+        setFen(fenBefore);
+        setStatusMsg({ key: "status.openingApiError", params: { message: (err as Error).message } });
+      }
     } finally {
-      setBusy(false);
-      setStatusMsg(null);
+      if (sessionRef.current === sessionId) {
+        setBusy(false);
+        setStatusMsg(null);
+      }
     }
   };
 
@@ -533,12 +681,14 @@ export default function App() {
     targetSquare: string,
     nextHistory: string[],
     nextFens: string[],
-    gameEnded: boolean
+    gameEnded: boolean,
+    sessionId: number
   ) => {
     setBusy(true);
     setStatusMsg({ key: "status.evaluating" });
     try {
       const res = await evaluateMove({ fen: fenBefore, player_move_uci: playerUci, mode: evalMode });
+      if (sessionRef.current !== sessionId) return;
       const sign = side === "white" ? 1 : -1;
 
       if (res.accepted) {
@@ -558,7 +708,7 @@ export default function App() {
           });
         }
 
-        if (!gameEnded) void requestBotReply(fenAfter, botElo, nextHistory, nextFens);
+        if (!gameEnded) void requestBotReply(fenAfter, botElo, nextHistory, nextFens, sessionId);
         return;
       }
 
@@ -583,11 +733,15 @@ export default function App() {
         void triggerExplanation(attempt);
       }
     } catch (err) {
-      setFen(fenBefore);
-      setStatusMsg({ key: "status.evalError", params: { message: (err as Error).message } });
+      if (sessionRef.current === sessionId) {
+        setFen(fenBefore);
+        setStatusMsg({ key: "status.evalError", params: { message: (err as Error).message } });
+      }
     } finally {
-      setBusy(false);
-      setStatusMsg(null);
+      if (sessionRef.current === sessionId) {
+        setBusy(false);
+        setStatusMsg(null);
+      }
     }
   };
 
@@ -617,8 +771,17 @@ export default function App() {
     setOutOfBookHints(null);
     setHintArrow(null);
 
+    const sessionId = sessionRef.current;
     if (mode === "openings") {
-      void submitOpeningMove(fenBefore, fenAfter, playerUci, moveObj.to, nextHistory, nextFens);
+      void submitOpeningMove(
+        fenBefore,
+        fenAfter,
+        playerUci,
+        moveObj.to,
+        nextHistory,
+        nextFens,
+        sessionId
+      );
     } else {
       playSoundForMove(moveObj.captured);
       void submitFreePlayMove(
@@ -628,7 +791,8 @@ export default function App() {
         moveObj.to,
         nextHistory,
         nextFens,
-        board.isGameOver()
+        board.isGameOver(),
+        sessionId
       );
     }
     return true;
@@ -666,16 +830,35 @@ export default function App() {
     setHintArrow(null);
     setToastMsg({ key: "toast.switchedToFree" });
     if (!currentBoard.isGameOver() && currentBoard.turn() !== (side === "white" ? "w" : "b")) {
-      void requestBotReply(fen, botElo, moveHistory, fenHistory);
+      void requestBotReply(fen, botElo, moveHistory, fenHistory, sessionRef.current);
     }
   };
 
   const handleCopyPgn = async () => {
     if (moveHistory.length === 0) return;
-    const pgn = buildPgn(moveHistory, side, mode, botElo, activeOpeningLabel);
+    const pgn = buildPgn(initialFen, moveHistory, side, mode, botElo, activeOpeningLabel);
     const ok = await copyToClipboard(pgn);
     setToastMsg({ key: ok ? "toast.pgnCopied" : "toast.pgnCopyFailed" });
   };
+
+  useEffect(() => {
+    if (didInitRef.current) return;
+    didInitRef.current = true;
+    if (initialSettings.side === "black") {
+      void requestBotReply(START_FEN, initialSettings.botElo, [], [START_FEN], sessionRef.current);
+    }
+  }, [initialSettings, requestBotReply]);
+
+  const activePositionBanner = activeHistorical
+    ? {
+        title: `${currentLang === "pl" ? activeHistorical.title_pl : activeHistorical.title_en} (${activeHistorical.year})`,
+        subtitle: `${activeHistorical.white} – ${activeHistorical.black} · ${
+          currentLang === "pl" ? activeHistorical.description_pl : activeHistorical.description_en
+        }`,
+      }
+    : initialFen !== START_FEN
+      ? { title: t("positions.customFenLabel"), subtitle: initialFen }
+      : null;
 
   return (
     <div className="app-shell">
@@ -710,21 +893,31 @@ export default function App() {
       <SidePanel
         config={{
           mode,
+          activeTab,
           side,
           botElo,
           evalMode,
           autoExplainAfter,
           muted,
-          canUndo: moveHistory.length > 0 && !(side === "black" && moveHistory.length <= 1),
-          onModeChange: (nextMode) => {
-            if (nextMode === mode || !confirmResetIfActive()) return;
-            setMode(nextMode);
-            startNewGame(nextMode, side, selectedOpening, openingStrategy);
+          canUndo: moveHistory.length > 0 && !(side === "black" && initialFen === START_FEN && moveHistory.length <= 1),
+          onTabChange: (nextTab) => {
+            if (nextTab === "positions") {
+              setActiveTab("positions");
+              return;
+            }
+            if (nextTab === mode) {
+              setActiveTab(nextTab);
+              return;
+            }
+            if (!confirmResetIfActive()) return;
+            setMode(nextTab);
+            setActiveTab(nextTab);
+            startNewGame(nextTab, side, selectedOpening, openingStrategy);
           },
           onSideChange: (nextSide) => {
             if (nextSide === side || !confirmResetIfActive()) return;
             setSide(nextSide);
-            startNewGame(mode, nextSide, selectedOpening, openingStrategy);
+            startNewGame(mode, nextSide, selectedOpening, openingStrategy, initialFen, activeHistorical);
           },
           onBotEloChange: setBotElo,
           onEvalModeChange: setEvalMode,
@@ -759,7 +952,27 @@ export default function App() {
             startNewGame("openings", side, selectedOpening, s);
           },
           onRequestHint: () => void handleRequestOpeningHint(),
-          onSwitchToFreePlay: handleSwitchToFreePlay,
+          onSwitchToFreePlay: () => {
+            setActiveTab("free");
+            handleSwitchToFreePlay();
+          },
+        }}
+        positions={{
+          query: historicalQuery,
+          category: historicalCategory,
+          games: historicalGames,
+          activePosition: activePositionBanner,
+          onQueryChange: setHistoricalQuery,
+          onCategoryChange: setHistoricalCategory,
+          onLoadCustomFen: handleLoadCustomFen,
+          onSelectHistorical: handleSelectHistorical,
+          onRetryActivePosition: () => {
+            if (!confirmResetIfActive()) return;
+            const parsed = new Chess(initialFen);
+            const nextSide: Side = parsed.turn() === "w" ? "white" : "black";
+            setSide(nextSide);
+            startNewGame("free", nextSide, selectedOpening, openingStrategy, initialFen, activeHistorical);
+          },
         }}
         feedback={{
           busy,

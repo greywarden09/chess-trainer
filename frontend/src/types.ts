@@ -1,4 +1,6 @@
 export type GameMode = "free" | "openings";
+export type PanelTab = "free" | "openings" | "positions";
+export type HistoricalCategory = "" | "endgame" | "attack" | "tactics";
 export type Side = "white" | "black";
 export type EvalMode = "strict" | "relaxed";
 export type BotElo = 800 | 1200 | 1500 | 1800 | 2200 | "Max";
@@ -85,4 +87,18 @@ export interface RejectedAttempt {
 export interface SquareBadge {
   square: string;
   classification: Classification;
+}
+
+export interface HistoricalGameItem {
+  id: number;
+  title_pl: string;
+  title_en: string;
+  white: string;
+  black: string;
+  year: number;
+  event: string;
+  category: string;
+  fen: string;
+  description_pl: string;
+  description_en: string;
 }

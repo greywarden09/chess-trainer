@@ -42,6 +42,7 @@ body {
 .main-area {
   width: 100%;
   max-width: 680px;
+  min-width: 0;
 }
 
 .board-column {
@@ -75,7 +76,9 @@ body {
 .board-panel {
   display: flex;
   gap: 12px;
-  align-items: stretch;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
 }
 
 .eval-bar {
@@ -126,11 +129,11 @@ body {
 .board-wrapper {
   position: relative;
   flex: 1;
+  min-width: 0;
 }
 
 .board-stage {
   position: relative;
-  width: 100%;
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
@@ -338,6 +341,10 @@ body {
   padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--border);
+}
+
+.mode-tabs.three-cols {
+  grid-template-columns: 1fr 1fr 1fr;
 }
 
 .mode-tabs button {
@@ -783,4 +790,105 @@ button:disabled {
 
 .move-num {
   color: var(--muted);
+}
+
+.positions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fen-row {
+  display: flex;
+  gap: 6px;
+}
+
+.fen-row input,
+.text-input {
+  flex: 1;
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cat-pills button {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cat-pills button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.historical-list {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.historical-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.historical-item:hover {
+  border-color: var(--accent);
+}
+
+.historical-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.historical-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.historical-players {
+  font-size: 11px;
+  color: #93c5fd;
+}
+
+.historical-desc {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.active-pos-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 4px;
 }

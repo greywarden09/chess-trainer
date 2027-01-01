@@ -12,21 +12,25 @@ import type {
   ExplainResponse,
   GameMode,
   HealthResponse,
+  HistoricalCategory,
+  HistoricalGameItem,
   OpeningItem,
   OpeningStrategy,
+  PanelTab,
   RejectedAttempt,
   Side,
 } from "../types";
 
 export interface SidePanelConfig {
   mode: GameMode;
+  activeTab: PanelTab;
   side: Side;
   botElo: BotElo;
   evalMode: EvalMode;
   autoExplainAfter: number;
   muted: boolean;
   canUndo: boolean;
-  onModeChange: (mode: GameMode) => void;
+  onTabChange: (tab: PanelTab) => void;
   onSideChange: (side: Side) => void;
   onBotEloChange: (elo: BotElo) => void;
   onEvalModeChange: (mode: EvalMode) => void;
@@ -34,6 +38,18 @@ export interface SidePanelConfig {
   onToggleMute: () => void;
   onNewGame: () => void;
   onUndo: () => void;
+}
+
+export interface SidePanelPositions {
+  query: string;
+  category: HistoricalCategory;
+  games: HistoricalGameItem[];
+  activePosition: { title: string; subtitle?: string } | null;
+  onQueryChange: (q: string) => void;
+  onCategoryChange: (c: HistoricalCategory) => void;
+  onLoadCustomFen: (fen: string) => string | null;
+  onSelectHistorical: (game: HistoricalGameItem) => void;
+  onRetryActivePosition: () => void;
 }
 
 export interface SidePanelOpenings {
@@ -76,6 +92,7 @@ export interface SidePanelPv {
 interface SidePanelProps {
   config: SidePanelConfig;
   openings: SidePanelOpenings;
+  positions: SidePanelPositions;
   feedback: SidePanelFeedback;
   pv: SidePanelPv;
   moveHistory: string[];
@@ -84,6 +101,101 @@ interface SidePanelProps {
 }
 
 const BOT_ELOS: BotElo[] = [800, 1200, 1500, 1800, 2200, "Max"];
+const HISTORICAL_CATEGORIES: HistoricalCategory[] = ["", "endgame", "attack", "tactics"];
+
+const PositionsPanel: React.FC<{
+  positions: SidePanelPositions;
+  lang: AppLanguage;
+}> = ({ positions, lang }) => {
+  const { t } = useTranslation();
+  const [fenInput, setFenInput] = useState<string>("");
+  const [fenError, setFenError] = useState<string | null>(null);
+
+  const handleLoad = () => {
+    const err = positions.onLoadCustomFen(fenInput);
+    setFenError(err);
+    if (!err) setFenInput("");
+  };
+
+  return (
+    <div className="positions-panel">
+      <div className="card config-card">
+        <div className="card-title">{t("positions.customFenTitle")}</div>
+        <div className="fen-row">
+          <input
+            type="text"
+            placeholder={t("positions.fenPlaceholder")}
+            value={fenInput}
+            onChange={(e) => {
+              setFenInput(e.target.value);
+              if (fenError) setFenError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && fenInput.trim()) handleLoad();
+            }}
+          />
+          <button
+            className="primary-btn"
+            onClick={handleLoad}
+            disabled={!fenInput.trim()}
+          >
+            {t("positions.loadFen")}
+          </button>
+        </div>
+        {fenError && <div className="err-text">{fenError}</div>}
+      </div>
+
+      <div className="card config-card">
+        <div className="card-title">{t("positions.historicalTitle")}</div>
+        <input
+          className="text-input"
+          type="text"
+          placeholder={t("positions.searchPlaceholder")}
+          value={positions.query}
+          onChange={(e) => positions.onQueryChange(e.target.value)}
+        />
+        <div className="cat-pills">
+          {HISTORICAL_CATEGORIES.map((cat) => (
+            <button
+              key={cat || "all"}
+              className={positions.category === cat ? "active" : ""}
+              onClick={() => positions.onCategoryChange(cat)}
+            >
+              {t(`positions.${cat || "all"}`)}
+            </button>
+          ))}
+        </div>
+
+        <div className="historical-list">
+          {positions.games.length === 0 ? (
+            <p className="small-muted">{t("positions.empty")}</p>
+          ) : (
+            positions.games.map((g) => (
+              <button
+                key={g.id}
+                className="historical-item"
+                onClick={() => positions.onSelectHistorical(g)}
+              >
+                <div className="historical-item-head">
+                  <span className="historical-title">
+                    {lang === "pl" ? g.title_pl : g.title_en}
+                  </span>
+                  <span className="eco-tag">{g.year}</span>
+                </div>
+                <div className="historical-players">
+                  {g.white} – {g.black} · {g.event}
+                </div>
+                <div className="historical-desc">
+                  {lang === "pl" ? g.description_pl : g.description_en}
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const OpeningControls: React.FC<{ openings: SidePanelOpenings }> = ({ openings }) => {
   const { t } = useTranslation();
@@ -238,6 +350,7 @@ const RejectionCard: React.FC<{ feedback: SidePanelFeedback; pv: SidePanelPv }> 
 export const SidePanel: React.FC<SidePanelProps> = ({
   config,
   openings,
+  positions,
   feedback,
   pv,
   moveHistory,
@@ -305,53 +418,82 @@ export const SidePanel: React.FC<SidePanelProps> = ({
         </div>
       </div>
 
-      <div className="mode-tabs">
+      <div className="mode-tabs three-cols">
         <button
-          className={config.mode === "free" ? "active" : ""}
-          onClick={() => config.onModeChange("free")}
+          className={config.activeTab === "free" ? "active" : ""}
+          onClick={() => config.onTabChange("free")}
         >
           {t("mode.free")}
         </button>
         <button
-          className={config.mode === "openings" ? "active" : ""}
-          onClick={() => config.onModeChange("openings")}
+          className={config.activeTab === "openings" ? "active" : ""}
+          onClick={() => config.onTabChange("openings")}
         >
           {t("mode.openings")}
         </button>
-      </div>
-
-      <div className="action-bar">
         <button
-          className="primary-btn"
-          onClick={config.onNewGame}
-          disabled={feedback.busy}
+          className={config.activeTab === "positions" ? "active" : ""}
+          onClick={() => config.onTabChange("positions")}
         >
-          {t("config.newGame")}
+          {t("mode.positions")}
         </button>
-        {config.mode === "free" ? (
-          <button
-            className="secondary-btn"
-            onClick={config.onUndo}
-            disabled={!config.canUndo || feedback.busy}
-          >
-            {t("config.undo")}
-          </button>
-        ) : (
-          <button
-            className="secondary-btn"
-            onClick={openings.onRequestHint}
-            disabled={feedback.busy || openings.completed}
-          >
-            {t("config.hint")}
-          </button>
-        )}
       </div>
 
-      {feedback.statusMessage && <div className="status-bar">{feedback.statusMessage}</div>}
-      {feedback.toastMessage && <div className="toast-box">{feedback.toastMessage}</div>}
-      {feedback.gameOverText && <div className="gameover-box">{feedback.gameOverText}</div>}
+      {config.activeTab === "positions" ? (
+        <PositionsPanel positions={positions} lang={currentLang} />
+      ) : (
+        <>
+          <div className="action-bar">
+            <button
+              className="primary-btn"
+              onClick={config.onNewGame}
+              disabled={feedback.busy}
+            >
+              {t("config.newGame")}
+            </button>
+            {config.mode === "free" ? (
+              <button
+                className="secondary-btn"
+                onClick={config.onUndo}
+                disabled={!config.canUndo || feedback.busy}
+              >
+                {t("config.undo")}
+              </button>
+            ) : (
+              <button
+                className="secondary-btn"
+                onClick={openings.onRequestHint}
+                disabled={feedback.busy || openings.completed}
+              >
+                {t("config.hint")}
+              </button>
+            )}
+          </div>
 
-      <RejectionCard feedback={feedback} pv={pv} />
+          {feedback.statusMessage && <div className="status-bar">{feedback.statusMessage}</div>}
+          {feedback.toastMessage && <div className="toast-box">{feedback.toastMessage}</div>}
+          {feedback.gameOverText && <div className="gameover-box">{feedback.gameOverText}</div>}
+
+          <RejectionCard feedback={feedback} pv={pv} />
+
+          {config.mode === "free" && positions.activePosition && (
+            <div className="card info-card">
+              <div className="history-header">
+                <div className="card-title">{t("positions.activePosition")}</div>
+                <button
+                  className="copy-pgn-btn"
+                  onClick={positions.onRetryActivePosition}
+                  disabled={feedback.busy}
+                >
+                  {t("positions.retryPosition")}
+                </button>
+              </div>
+              <div className="active-pos-title">{positions.activePosition.title}</div>
+              {positions.activePosition.subtitle && (
+                <p className="small-muted">{positions.activePosition.subtitle}</p>
+              )}
+            </div>
+          )}
 
       {config.mode === "openings" && openings.activeLabel && (
         <div className="card info-card">
@@ -471,31 +613,33 @@ export const SidePanel: React.FC<SidePanelProps> = ({
         )}
       </div>
 
-      <div className="card history-card" ref={historyRef}>
-        <div className="history-header">
-          <div className="card-title">{t("history.title")}</div>
-          <button
-            className="copy-pgn-btn"
-            onClick={onCopyPgn}
-            disabled={moveHistory.length === 0}
-          >
-            {t("history.copyPgn")}
-          </button>
-        </div>
-        {movePairs.length === 0 ? (
-          <p className="small-muted">{t("history.empty")}</p>
-        ) : (
-          <div className="history-grid">
-            {movePairs.map((pair) => (
-              <div key={pair.num} className="history-row">
-                <span className="move-num">{pair.num}.</span>
-                <span>{pair.white}</span>
-                <span>{pair.black ?? ""}</span>
+          <div className="card history-card" ref={historyRef}>
+            <div className="history-header">
+              <div className="card-title">{t("history.title")}</div>
+              <button
+                className="copy-pgn-btn"
+                onClick={onCopyPgn}
+                disabled={moveHistory.length === 0}
+              >
+                {t("history.copyPgn")}
+              </button>
+            </div>
+            {movePairs.length === 0 ? (
+              <p className="small-muted">{t("history.empty")}</p>
+            ) : (
+              <div className="history-grid">
+                {movePairs.map((pair) => (
+                  <div key={pair.num} className="history-row">
+                    <span className="move-num">{pair.num}.</span>
+                    <span>{pair.white}</span>
+                    <span>{pair.black ?? ""}</span>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </aside>
   );
 };
