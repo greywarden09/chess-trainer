@@ -73,7 +73,9 @@
     "inaccuracy": "Inaccuracy ({{loss}}% loss), best was {{best}}",
     "switchedToFree": "Switched to Free Play from the current position.",
     "hintMove": "Book hint: {{move}}",
-    "noMoreBook": "No further book moves in this position."
+    "noMoreBook": "No further book moves in this position.",
+    "pgnCopied": "PGN copied to clipboard.",
+    "pgnCopyFailed": "Failed to copy PGN."
   },
   "gameOver": {
     "checkmateBlack": "Checkmate! Black wins.",
@@ -105,6 +107,7 @@
   },
   "history": {
     "title": "Move history",
-    "empty": "No moves played yet."
+    "empty": "No moves played yet.",
+    "copyPgn": "📋 Copy PGN"
   }
 }

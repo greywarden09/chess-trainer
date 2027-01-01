@@ -73,7 +73,9 @@
     "inaccuracy": "Niedokładność (strata {{loss}}%), najlepszy był {{best}}",
     "switchedToFree": "Przełączono do gry swobodnej z bieżącej pozycji.",
     "hintMove": "Podpowiedź teoretyczna: {{move}}",
-    "noMoreBook": "Brak dalszych ruchów teoretycznych w tej pozycji."
+    "noMoreBook": "Brak dalszych ruchów teoretycznych w tej pozycji.",
+    "pgnCopied": "PGN skopiowany do schowka.",
+    "pgnCopyFailed": "Nie udało się skopiować PGN."
   },
   "gameOver": {
     "checkmateBlack": "Mat! Wygrywają Czarne.",
@@ -105,6 +107,7 @@
   },
   "history": {
     "title": "Historia ruchów",
-    "empty": "Brak wykonanych ruchów."
+    "empty": "Brak wykonanych ruchów.",
+    "copyPgn": "📋 Kopiuj PGN"
   }
 }

@@ -79,6 +79,7 @@ interface SidePanelProps {
   feedback: SidePanelFeedback;
   pv: SidePanelPv;
   moveHistory: string[];
+  onCopyPgn: () => void;
   health: HealthResponse | null;
 }
 
@@ -240,6 +241,7 @@ export const SidePanel: React.FC<SidePanelProps> = ({
   feedback,
   pv,
   moveHistory,
+  onCopyPgn,
   health,
 }) => {
   const { t, i18n } = useTranslation();
@@ -470,7 +472,16 @@ export const SidePanel: React.FC<SidePanelProps> = ({
       </div>
 
       <div className="card history-card" ref={historyRef}>
-        <div className="card-title">{t("history.title")}</div>
+        <div className="history-header">
+          <div className="card-title">{t("history.title")}</div>
+          <button
+            className="copy-pgn-btn"
+            onClick={onCopyPgn}
+            disabled={moveHistory.length === 0}
+          >
+            {t("history.copyPgn")}
+          </button>
+        </div>
         {movePairs.length === 0 ? (
           <p className="small-muted">{t("history.empty")}</p>
         ) : (

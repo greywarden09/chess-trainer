@@ -95,6 +95,74 @@ function buildConsequenceArrows(attempt: RejectedAttempt): Arrow[] {
   return list;
 }
 
+function buildPgn(
+  moveHistory: string[],
+  side: Side,
+  mode: GameMode,
+  botElo: BotElo,
+  openingLabel: string | null
+): string {
+  const board = new Chess();
+  for (const san of moveHistory) {
+    board.move(san);
+  }
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, ".");
+  const botName =
+    mode === "openings"
+      ? "Opening Book"
+      : botElo === "Max"
+        ? "Stockfish (Max)"
+        : `Stockfish (${botElo} Elo)`;
+  let result = "*";
+  if (board.isCheckmate()) {
+    result = board.turn() === "w" ? "0-1" : "1-0";
+  } else if (board.isDraw()) {
+    result = "1/2-1/2";
+  }
+  board.header(
+    "Event",
+    mode === "openings" ? "Chess Trainer Opening Drill" : "Chess Trainer Free Play",
+    "Site",
+    "Chess Trainer v2.0",
+    "Date",
+    today,
+    "White",
+    side === "white" ? "Player" : botName,
+    "Black",
+    side === "black" ? "Player" : botName,
+    "Result",
+    result
+  );
+  if (openingLabel) {
+    board.header("Opening", openingLabel);
+  }
+  return board.pgn();
+}
+
+async function copyToClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      void 0;
+    }
+  }
+  try {
+    const el = document.createElement("textarea");
+    el.value = text;
+    el.style.position = "fixed";
+    el.style.opacity = "0";
+    document.body.appendChild(el);
+    el.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(el);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const { t, i18n } = useTranslation();
 
@@ -602,6 +670,13 @@ export default function App() {
     }
   };
 
+  const handleCopyPgn = async () => {
+    if (moveHistory.length === 0) return;
+    const pgn = buildPgn(moveHistory, side, mode, botElo, activeOpeningLabel);
+    const ok = await copyToClipboard(pgn);
+    setToastMsg({ key: ok ? "toast.pgnCopied" : "toast.pgnCopyFailed" });
+  };
+
   return (
     <div className="app-shell">
       <main className="main-area">
@@ -722,6 +797,7 @@ export default function App() {
           },
         }}
         moveHistory={moveHistory}
+        onCopyPgn={() => void handleCopyPgn()}
         health={health}
       />
     </div>
